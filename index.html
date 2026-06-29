@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lista de Acesso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --gold: #c9a84c;
+    --gold-dim: rgba(180,140,80,0.2);
+    --text: #e8e0d4;
+    --text-dim: rgba(232,224,212,0.5);
+    --green: #6dba7d;
+    --red: #f08080;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(180,140,80,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 80%, rgba(180,140,80,0.04) 0%, transparent 60%);
+    font-family: 'DM Sans', sans-serif;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--gold-dim);
+    border-radius: 16px;
+    padding: 40px;
+    width: 100%;
+    max-width: 440px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+  .card.wide { max-width: 600px; padding: 32px; }
+  .logo { text-align: center; margin-bottom: 28px; }
+  .logo-icon { font-size: 32px; margin-bottom: 8px; }
+  .logo-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 26px; font-weight: 700; letter-spacing: 0.04em;
+    color: var(--gold); text-transform: uppercase;
+  }
+  .logo-sub {
+    font-size: 11px; color: var(--text-dim);
+    letter-spacing: 0.15em; text-transform: uppercase; margin-top: 4px;
+  }
+  .divider {
+    height: 1px; margin: 22px 0;
+    background: linear-gradient(90deg, transparent, var(--gold-dim), transparent);
+  }
+  .btn {
+    width: 100%; padding: 14px 20px; border-radius: 10px; border: none;
+    cursor: pointer; font-family: inherit; font-weight: 600; font-size: 14px;
+    letter-spacing: 0.04em; transition: opacity 0.2s; margin-bottom: 10px;
+  }
+  .btn:hover { opacity: 0.88; }
+  .btn-primary { background: linear-gradient(135deg, #c9a84c, #a07830); color: #0a0a0f; }
+  .btn-secondary { background: rgba(255,255,255,0.05); color: var(--text); border: 1px solid rgba(255,255,255,0.1); }
+  .btn-danger { background: rgba(200,60,60,0.15); color: var(--red); border: 1px solid rgba(200,60,60,0.3); padding: 6px 12px; font-size: 12px; border-radius: 6px; width: auto; margin: 0; }
+  .btn-small { background: rgba(255,255,255,0.05); color: var(--text); border: 1px solid rgba(255,255,255,0.1); padding: 6px 12px; font-size: 12px; border-radius: 6px; width: auto; margin: 0; }
+  label.field-label {
+    display: block; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 7px; font-weight: 600;
+  }
+  input {
+    width: 100%; padding: 13px 16px; border-radius: 10px;
+    border: 1px solid var(--gold-dim); background: rgba(255,255,255,0.04);
+    color: var(--text); font-family: 'Courier New', monospace; font-size: 15px;
+    letter-spacing: 0.04em; outline: none; margin-bottom: 14px;
+  }
+  input:focus { border-color: var(--gold); }
+  input::placeholder { color: rgba(232,224,212,0.25); }
+  .back-btn {
+    background: none; border: none; color: rgba(232,224,212,0.4);
+    cursor: pointer; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+    margin-bottom: 22px; padding: 0; font-family: inherit;
+  }
+  .error-text { color: var(--red); font-size: 12px; margin-top: -8px; margin-bottom: 12px; }
+  .success-text { color: var(--green); font-size: 12px; margin-top: -8px; margin-bottom: 12px; }
+  .result-box {
+    padding: 20px; border-radius: 12px; text-align: center; margin-top: 6px;
+  }
+  .result-yes { background: rgba(80,180,100,0.08); border: 1px solid rgba(80,180,100,0.3); }
+  .result-no { background: rgba(200,60,60,0.08); border: 1px solid rgba(200,60,60,0.3); }
+  .result-icon { font-size: 34px; margin-bottom: 6px; }
+  .result-title { font-size: 16px; font-weight: 700; }
+  .result-title.yes { color: var(--green); }
+  .result-title.no { color: var(--red); }
+  .result-sub { font-size: 13px; color: var(--text-dim); margin-top: 4px; }
+  .section-title {
+    font-size: 11px; letter-spacing: 0.13em; text-transform: uppercase;
+    color: rgba(232,224,212,0.35); font-weight: 700; margin: 22px 0 14px;
+  }
+  .add-row { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .add-row input { flex: 1; min-width: 140px; }
+  .add-row .btn { width: auto; padding: 13px 18px; white-space: nowrap; margin-bottom: 0; }
+  .cpf-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-radius: 8px; background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px; font-size: 14px;
+  }
+  .cpf-row .info { display: flex; flex-direction: column; gap: 2px; }
+  .cpf-row .nome { font-weight: 600; }
+  .cpf-row .cpf { font-family: 'Courier New', monospace; font-size: 12px; color: var(--text-dim); }
+  .badge {
+    background: rgba(180,140,80,0.15); color: var(--gold); border: 1px solid var(--gold-dim);
+    border-radius: 20px; padding: 2px 12px; font-size: 12px; font-weight: 700;
+  }
+  .row-between { display: flex; align-items: center; justify-content: space-between; }
+  .list-scroll { max-height: 320px; overflow-y: auto; padding-right: 4px; }
+  .empty-msg { text-align: center; padding: 30px; color: rgba(232,224,212,0.25); font-size: 13px; }
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px;
+  }
+  .modal-box {
+    background: #13131a; border: 1px solid rgba(200,60,60,0.3); border-radius: 14px;
+    padding: 28px; max-width: 340px; width: 100%; text-align: center;
+  }
+  .hidden { display: none !important; }
+  .footnote { text-align: center; margin-top: 18px; font-size: 11px; color: rgba(232,224,212,0.2); letter-spacing: 0.04em; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- CONFIGURAÇÃO: cole suas chaves do Supabase aqui abaixo        -->
+<!-- ============================================================ -->
+<script>
+  const SUPABASE_URL = "https://cbccikqldzgivulhibgz.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_M83UNCpREvnB8VyWfFgadg_L4PiVW00";
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+</script>
+<!-- ============================================================ -->
+
+<div id="app"></div>
+
+<script>
+const app = document.getElementById('app');
+
+function formatCPF(value) {
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  return digits
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/(\d{3})\.(\d{3})\.(\d{3})(\d)/, "$1.$2.$3-$4");
+}
+function stripCPF(cpf) { return cpf.replace(/\D/g, ""); }
+function validateCPF(cpf) {
+  const d = stripCPF(cpf);
+  if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false;
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += parseInt(d[i]) * (10 - i);
+  let r = (sum * 10) % 11; if (r === 10 || r === 11) r = 0;
+  if (r !== parseInt(d[9])) return false;
+  sum = 0;
+  for (let i = 0; i < 10; i++) sum += parseInt(d[i]) * (11 - i);
+  r = (sum * 10) % 11; if (r === 10 || r === 11) r = 0;
+  return r === parseInt(d[10]);
+}
+
+let adminSenha = null; // guardada apenas em memória durante a sessão admin
+
+function renderHome() {
+  app.innerHTML = `
+    <div class="card">
+      <div class="logo">
+        <div class="logo-icon">🔐</div>
+        <div class="logo-title">Lista de Acesso</div>
+        <div class="logo-sub">Verificação de entrada</div>
+      </div>
+      <div class="divider"></div>
+      <button class="btn btn-primary" id="goCheck">✅ Verificar meu CPF</button>
+      <button class="btn btn-secondary" id="goAdmin">🔒 Área do Administrador</button>
+      <p class="footnote">Apenas o titular do CPF pode verificar sua própria situação</p>
+    </div>
+  `;
+  document.getElementById('goCheck').onclick = renderCheck;
+  document.getElementById('goAdmin').onclick = renderAdminLogin;
+}
+
+function renderCheck() {
+  app.innerHTML = `
+    <div class="card">
+      <button class="back-btn" id="back">← Voltar</button>
+      <div class="logo">
+        <div class="logo-icon">🔐</div>
+        <div class="logo-title">Lista de Acesso</div>
+        <div class="logo-sub">Verificação de entrada</div>
+      </div>
+      <div class="divider"></div>
+      <label class="field-label">Seu CPF</label>
+      <input id="cpfInput" placeholder="000.000.000-00" maxlength="14">
+      <div id="errArea"></div>
+      <button class="btn btn-primary" id="verifyBtn">Verificar</button>
+      <div id="resultArea"></div>
+    </div>
+  `;
+  document.getElementById('back').onclick = renderHome;
+  const cpfInput = document.getElementById('cpfInput');
+  cpfInput.addEventListener('input', e => {
+    e.target.value = formatCPF(e.target.value);
+    document.getElementById('resultArea').innerHTML = '';
+    document.getElementById('errArea').innerHTML = '';
+  });
+  cpfInput.addEventListener('keydown', e => { if (e.key === 'Enter') doCheck(); });
+  document.getElementById('verifyBtn').onclick = doCheck;
+
+  async function doCheck() {
+    const raw = stripCPF(cpfInput.value);
+    const errArea = document.getElementById('errArea');
+    const resultArea = document.getElementById('resultArea');
+    errArea.innerHTML = ''; resultArea.innerHTML = '';
+    if (!validateCPF(cpfInput.value)) {
+      errArea.innerHTML = '<p class="error-text">CPF inválido. Verifique e tente novamente.</p>';
+      return;
+    }
+    const btn = document.getElementById('verifyBtn');
+    btn.textContent = 'Verificando...'; btn.disabled = true;
+    await new Promise(r => setTimeout(r, 600));
+    const { data, error } = await sb.rpc('verificar_cpf', { cpf_input: raw });
+    btn.textContent = 'Verificar'; btn.disabled = false;
+    if (error) {
+      errArea.innerHTML = `<p class="error-text">${error.message}</p>`;
+      return;
+    }
+    if (data) {
+      resultArea.innerHTML = `
+        <div class="result-box result-yes">
+          <div class="result-icon">✅</div>
+          <div class="result-title yes">CPF encontrado!</div>
+          <div class="result-sub">Você está na lista de acesso.</div>
+        </div>`;
+    } else {
+      resultArea.innerHTML = `
+        <div class="result-box result-no">
+          <div class="result-icon">❌</div>
+          <div class="result-title no">CPF não encontrado</div>
+          <div class="result-sub">Seu CPF não está na lista. Entre em contato com o organizador.</div>
+        </div>`;
+    }
+  }
+}
+
+function renderAdminLogin() {
+  app.innerHTML = `
+    <div class="card">
+      <button class="back-btn" id="back">← Voltar</button>
+      <div class="logo">
+        <div class="logo-icon">🔐</div>
+        <div class="logo-title">Lista de Acesso</div>
+        <div class="logo-sub">Verificação de entrada</div>
+      </div>
+      <div class="divider"></div>
+      <label class="field-label">Senha do Administrador</label>
+      <input id="passInput" type="password" placeholder="••••••••">
+      <div id="errArea"></div>
+      <button class="btn btn-primary" id="loginBtn">Entrar</button>
+      <p class="footnote">Senha padrão: admin123 — altere após o primeiro acesso</p>
+    </div>
+  `;
+  document.getElementById('back').onclick = renderHome;
+  const passInput = document.getElementById('passInput');
+  passInput.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  document.getElementById('loginBtn').onclick = doLogin;
+
+  async function doLogin() {
+    const senha = passInput.value;
+    const errArea = document.getElementById('errArea');
+    const { data, error } = await sb.rpc('admin_listar', { senha_input: senha });
+    if (error) {
+      errArea.innerHTML = `<p class="error-text">${error.message}</p>`;
+      return;
+    }
+    adminSenha = senha;
+    renderAdmin(data);
+  }
+}
+
+function renderAdmin(initialList) {
+  let list = initialList || [];
+  let searchTerm = "";
+  let changingPass = false;
+
+  function listRows() {
+    const filtered = list.filter(item =>
+      searchTerm === "" ||
+      item.cpf.includes(searchTerm.replace(/\D/g, "")) ||
+      (item.nome || "").toLowerCase().includes(searchTerm.toLowerCase())
+    );
+    if (filtered.length === 0) {
+      return `<div class="empty-msg">${list.length === 0 ? "Nenhum CPF cadastrado ainda." : "Nenhum resultado."}</div>`;
+    }
+    return filtered.map(item => `
+      <div class="cpf-row">
+        <div class="info">
+          <span class="nome">${item.nome ? escapeHtml(item.nome) : '<em style="color:rgba(232,224,212,0.3)">Sem nome</em>'}</span>
+          <span class="cpf">${formatCPF(item.cpf)}</span>
+        </div>
+        <button class="btn-danger" data-id="${item.id}">Remover</button>
+      </div>
+    `).join('');
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function draw() {
+    app.innerHTML = `
+      <div class="card wide">
+        <div class="row-between">
+          <div>
+            <div class="logo-title" style="text-align:left;">🔐 Painel Admin</div>
+            <div class="logo-sub" style="text-align:left;">Lista de Acesso</div>
+          </div>
+          <button class="btn-secondary" id="logoutBtn" style="width:auto;padding:8px 16px;">Sair</button>
+        </div>
+        <div class="divider"></div>
+
+        <div class="section-title" style="margin-top:0;">Adicionar pessoa à lista</div>
+        <label class="field-label">Nome (visível apenas para o admin)</label>
+        <input id="nomeInput" placeholder="Nome completo">
+        <label class="field-label">CPF</label>
+        <div class="add-row">
+          <input id="cpfInput" placeholder="000.000.000-00" maxlength="14">
+          <button class="btn btn-primary" id="addBtn">+ Adicionar</button>
+        </div>
+        <div id="addMsg"></div>
+
+        <div class="divider"></div>
+
+        <div class="row-between">
+          <div class="section-title" style="margin:0;">Pessoas cadastradas</div>
+          <span class="badge">${list.length}</span>
+        </div>
+        ${list.length > 5 ? '<input id="searchInput" placeholder="🔍 Buscar nome ou CPF..." style="margin-top:12px;">' : ''}
+        <div class="list-scroll" id="listArea" style="margin-top:12px;">${listRows()}</div>
+
+        <div class="divider"></div>
+
+        <div class="row-between">
+          <div class="section-title" style="margin:0;">Segurança</div>
+          <button class="btn-small" id="togglePassBtn">${changingPass ? 'Cancelar' : 'Alterar senha'}</button>
+        </div>
+        <div id="passChangeArea"></div>
+      </div>
+      <div id="modalArea"></div>
+    `;
+
+    document.getElementById('logoutBtn').onclick = () => { adminSenha = null; renderHome(); };
+    document.getElementById('addBtn').onclick = doAdd;
+    document.getElementById('cpfInput').addEventListener('input', e => e.target.value = formatCPF(e.target.value));
+    document.getElementById('cpfInput').addEventListener('keydown', e => { if (e.key === 'Enter') doAdd(); });
+
+    const searchInput = document.getElementById('searchInput');
+    if (searchInput) {
+      searchInput.value = searchTerm;
+      searchInput.addEventListener('input', e => { searchTerm = e.target.value; document.getElementById('listArea').innerHTML = listRows(); attachRemoveHandlers(); });
+    }
+    attachRemoveHandlers();
+
+    document.getElementById('togglePassBtn').onclick = () => { changingPass = !changingPass; draw(); };
+    if (changingPass) drawPassChange();
+  }
+
+  function attachRemoveHandlers() {
+    document.querySelectorAll('.btn-danger').forEach(btn => {
+      btn.onclick = () => showRemoveModal(btn.dataset.id);
+    });
+  }
+
+  function drawPassChange() {
+    const area = document.getElementById('passChangeArea');
+    area.innerHTML = `
+      <div style="margin-top:16px;">
+        <label class="field-label">Nova senha</label>
+        <input id="newPass" type="password" placeholder="Nova senha">
+        <label class="field-label">Confirmar senha</label>
+        <input id="confirmPass" type="password" placeholder="Confirme a senha">
+        <button class="btn btn-primary" id="savePassBtn">Salvar nova senha</button>
+        <div id="passMsg"></div>
+      </div>
+    `;
+    document.getElementById('savePassBtn').onclick = async () => {
+      const newPass = document.getElementById('newPass').value;
+      const confirmPass = document.getElementById('confirmPass').value;
+      const msgArea = document.getElementById('passMsg');
+      if (newPass.length < 4) { msgArea.innerHTML = '<p class="error-text">A senha deve ter pelo menos 4 caracteres.</p>'; return; }
+      if (newPass !== confirmPass) { msgArea.innerHTML = '<p class="error-text">As senhas não coincidem.</p>'; return; }
+      const { error } = await sb.rpc('admin_trocar_senha', { senha_atual: adminSenha, senha_nova: newPass });
+      if (error) { msgArea.innerHTML = '<p class="error-text">Erro ao trocar senha.</p>'; return; }
+      adminSenha = newPass;
+      msgArea.innerHTML = '<p class="success-text">Senha alterada com sucesso!</p>';
+      setTimeout(() => { changingPass = false; draw(); }, 1500);
+    };
+  }
+
+  async function doAdd() {
+    const nome = document.getElementById('nomeInput').value.trim();
+    const cpfVal = document.getElementById('cpfInput').value;
+    const msgArea = document.getElementById('addMsg');
+    if (!validateCPF(cpfVal)) {
+      msgArea.innerHTML = '<p class="error-text">CPF inválido. Verifique o número e tente novamente.</p>';
+      return;
+    }
+    const raw = stripCPF(cpfVal);
+    const { error } = await sb.rpc('admin_adicionar', { senha_input: adminSenha, cpf_input: raw, nome_input: nome || null });
+    if (error) {
+      msgArea.innerHTML = error.message.includes('duplicate') || error.message.includes('unique')
+        ? '<p class="error-text">Este CPF já está na lista.</p>'
+        : `<p class="error-text">${error.message}</p>`;
+      return;
+    }
+    msgArea.innerHTML = '<p class="success-text">Pessoa adicionada com sucesso!</p>';
+    document.getElementById('nomeInput').value = '';
+    document.getElementById('cpfInput').value = '';
+    const { data } = await sb.rpc('admin_listar', { senha_input: adminSenha });
+    list = data || [];
+    setTimeout(() => draw(), 800);
+  }
+
+  function showRemoveModal(id) {
+    const item = list.find(i => i.id === id);
+    const modalArea = document.getElementById('modalArea');
+    modalArea.innerHTML = `
+      <div class="modal-overlay">
+        <div class="modal-box">
+          <div style="font-size:28px;margin-bottom:12px;">⚠️</div>
+          <div style="font-weight:700;margin-bottom:8px;">Remover pessoa?</div>
+          <div style="margin-bottom:4px;">${item.nome ? escapeHtml(item.nome) : ''}</div>
+          <div style="font-family:'Courier New',monospace;font-size:15px;color:var(--gold);margin-bottom:16px;">${formatCPF(item.cpf)}</div>
+          <p style="font-size:13px;color:var(--text-dim);margin-bottom:20px;">Esta pessoa não poderá mais verificar acesso após a remoção.</p>
+          <div style="display:flex;gap:10px;">
+            <button class="btn btn-secondary" id="cancelRemove" style="margin:0;">Cancelar</button>
+            <button class="btn" id="confirmRemove" style="margin:0;background:rgba(200,60,60,0.7);color:#fff;">Remover</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('cancelRemove').onclick = () => modalArea.innerHTML = '';
+    document.getElementById('confirmRemove').onclick = async () => {
+      await sb.rpc('admin_remover', { senha_input: adminSenha, id_input: id });
+      const { data } = await sb.rpc('admin_listar', { senha_input: adminSenha });
+      list = data || [];
+      modalArea.innerHTML = '';
+      draw();
+    };
+  }
+
+  draw();
+}
+
+renderHome();
+</script>
+</body>
+</html>
